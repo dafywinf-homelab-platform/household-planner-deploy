@@ -1,7 +1,7 @@
 name: Validate
 
-# Renders every environment and checks all manifests against the Kubernetes and CRD schemas. Renovate only merges a new
-# version once this has passed on its pull request.
+# Renders every environment and checks all manifests against the Kubernetes and CRD schemas. Needed
+# before any pull request can be merged.
 on:
   push:
     branches: [main]
