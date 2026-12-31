@@ -11,3 +11,8 @@ imagePullSecret: ghcr-pull
 host: ""
 
 resources: {}
+
+# The Jenkins pods that deploy new versions, which may look at the Deployment
+deployer:
+  serviceAccount: planner-sit-reader
+  namespace: jenkins-agents
