@@ -1,4 +1,4 @@
-# The planner in SIT, with made-up figures only. Renovate moves image.tag to each new version and merges it itself.
+# The planner in SIT, with made-up figures only. image.tag is a version and its digest.
 image:
   repository: ghcr.io/dafywinf/household-planner
   tag: 0.1.6@sha256:211e3ee4f30930142418546b0afef1efb437f7f24ae43fd7f0d5f72632cc65c1

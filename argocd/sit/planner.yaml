@@ -1,4 +1,4 @@
-# The planner in SIT: chart/ with environments/sit.yaml. Synced automatically, so what Renovate merges is deployed.
+# The planner in SIT: chart/ with environments/sit.yaml. Synced automatically, so what is merged is deployed.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
