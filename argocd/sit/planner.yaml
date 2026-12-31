@@ -1,0 +1,25 @@
+# The planner in SIT: chart/ with environments/sit.yaml. Synced automatically, so what Renovate merges is deployed.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: household-planner-sit-planner
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dafywinf-homelab-platform/household-planner-deploy.git
+    targetRevision: main
+    path: chart
+    helm:
+      releaseName: planner
+      valueFiles:
+        - ../environments/sit.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: household-planner-sit
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

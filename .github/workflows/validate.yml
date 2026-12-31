@@ -1,0 +1,35 @@
+name: Validate
+
+# Renders every environment and checks all manifests against the Kubernetes and CRD schemas. Renovate only merges a new
+# version once this has passed on its pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - name: Lint and render each environment
+        run: |
+          mkdir -p rendered
+          for values in environments/*.yaml; do
+            env=$(basename "$values" .yaml)
+            helm lint chart -f "$values" --strict
+            helm template planner chart -f "$values" --namespace "household-planner-$env" > "rendered/$env.yaml"
+          done
+      - name: Check manifests against their schemas
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | tar -xz kubeconform
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered secrets argocd

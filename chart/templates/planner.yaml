@@ -1,0 +1,121 @@
+{{- if not .Values.image.tag }}{{ fail "image.tag is required, e.g. 0.1.5@sha256:..." }}{{ end }}
+{{- if not .Values.host }}{{ fail "host is required" }}{{ end }}
+{{- $labels := dict "app.kubernetes.io/name" .Release.Name "app.kubernetes.io/instance" .Release.Name }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- toYaml $labels | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # One at a time: each has plans of its own, so two at once would show different ones
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- toYaml $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $labels | nindent 8 }}
+        app.kubernetes.io/version: {{ splitList "@" .Values.image.tag | first | quote }}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: {{ .Values.imagePullSecret }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Starts from the made-up plan each time: plans here last only as long as the pod
+        - name: made-up-plan
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: [cp, made-up/bob-and-jane.json, /plans/mine.json]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: plans
+              mountPath: /plans
+      containers:
+        - name: planner
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PLANNER_ALSO_REACHED_AS
+              value: {{ .Values.host | quote }}
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=75
+          securityContext: *locked
+          # The planner refuses names it doesn't know, the pod's address included, so the probes ask for localhost
+          startupProbe:
+            httpGet: &alive
+              path: /api/engine
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: *alive
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: *alive
+            periodSeconds: 5
+          {{- with .Values.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: plans
+              mountPath: /plans
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: plans
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- toYaml $labels | nindent 4 }}
+spec:
+  selector: {{- toYaml $labels | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- toYaml $labels | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - {{ .Values.host }}
+  rules:
+    - host: {{ .Values.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port:
+                  name: http

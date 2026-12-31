@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/London",
+  "labels": ["dependencies"],
+  "prHourlyLimit": 0,
+  "helm-values": {
+    "managerFilePatterns": ["/(^|/)environments/[^/]+\\.ya?ml$/"]
+  },
+  "hostRules": [
+    {
+      "description": "The image is private. GHCR_READ_TOKEN is kept in Mend's settings for this repository",
+      "matchHost": "ghcr.io",
+      "hostType": "docker",
+      "username": "dafywinf",
+      "password": "{{ secrets.GHCR_READ_TOKEN }}"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A new version of the planner goes into SIT without review: Renovate pins the digest, opens the pull request and merges it once Validate passes, and Argo CD deploys it",
+      "matchPackageNames": ["ghcr.io/dafywinf/household-planner"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "pinDigests": true,
+      "dependencyDashboardApproval": false,
+      "automerge": true
+    }
+  ]
+}

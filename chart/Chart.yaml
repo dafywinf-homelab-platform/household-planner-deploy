@@ -1,0 +1,5 @@
+apiVersion: v2
+name: household-planner
+description: The household planner, with a made-up plan (Deployment, Service, Ingress)
+type: application
+version: 1.0.0

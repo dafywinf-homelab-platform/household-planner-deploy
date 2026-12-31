@@ -1,0 +1,13 @@
+# Defaults. Each environment overrides these in environments/<env>.yaml.
+image:
+  repository: ghcr.io/dafywinf/household-planner
+  # Version pinned to its digest: "0.1.5@sha256:...". Renovate updates both
+  tag: ""
+
+# The image is private. This Secret, a SealedSecret in secrets/<env>/, holds a token that can only read packages
+imagePullSecret: ghcr-pull
+
+# The one name the planner answers to, besides localhost. It refuses any other
+host: ""
+
+resources: {}
