@@ -1,0 +1,76 @@
+// Moves SIT to the planner's newest version. The job household-planner/sit/deploy runs this every 2 minutes. The job, its
+// schedule, its tokens and the two images below are set in homelab-gitops (apps/platform/ci/jenkins.yaml).
+
+// A tools container to look and wait with. Renovate's is added only when there is something to update
+def pod(boolean renovate) {
+  """
+    spec:
+      securityContext: { runAsUser: 1000, runAsGroup: 0, fsGroup: 0 }
+      containers:
+        - name: tools
+          image: ${params.TOOLS_IMAGE}
+          command: [sleep, infinity]
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+  """ + (renovate ? """
+        - name: renovate
+          image: ${params.RENOVATE_IMAGE}
+          command: [sleep, infinity]
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1536Mi }
+  """ : '')
+}
+
+def state = '', version = ''
+
+pipeline {
+  agent none
+  options {
+    timestamps()
+    timeout(time: 30, unit: 'MINUTES')
+  }
+  stages {
+    stage('Look') {
+      agent { kubernetes { inheritFrom 'default'; yaml pod(false) } }
+      environment {
+        IMAGE_TOKEN = credentials('image-read-token')
+        DEPLOY_TOKEN = credentials('deploy-write-token')
+      }
+      steps {
+        container('tools') { sh 'ci/look.sh' }
+        script {
+          (state, version) = readFile('found').trim().split(' ')
+          currentBuild.description = "${state}: ${version}"
+          if (state in ['failed', 'closed']) { unstable("${version} is not in SIT (${state})") }
+        }
+      }
+    }
+    stage('Update') {
+      when { beforeAgent true; expression { state == 'new' } }
+      agent { kubernetes { inheritFrom 'default'; serviceAccount 'planner-sit-reader'; yaml pod(true) } }
+      stages {
+        stage('Renovate') {
+          environment {
+            IMAGE_TOKEN = credentials('image-read-token')
+            RENOVATE_TOKEN = credentials('deploy-write-token')
+            RENOVATE_CONFIG_FILE = 'ci/renovate.js'
+            RENOVATE_BASE_DIR = '/tmp/renovate'
+          }
+          steps { container('renovate') { sh 'renovate' } }
+        }
+        stage('Merge') {
+          environment { DEPLOY_TOKEN = credentials('deploy-write-token') }
+          steps { container('tools') { sh "ci/merged.sh ${version}" } }
+        }
+        stage('Running in SIT') {
+          steps {
+            container('tools') { sh "ci/running.sh ${version}" }
+            script { currentBuild.description = "deployed: ${version}" }
+          }
+        }
+      }
+    }
+  }
+}
