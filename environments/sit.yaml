@@ -1,7 +1,7 @@
 # The planner in SIT, with made-up figures only. image.tag is a version and its digest.
 image:
   repository: ghcr.io/dafywinf/household-planner
-  tag: 0.1.6@sha256:211e3ee4f30930142418546b0afef1efb437f7f24ae43fd7f0d5f72632cc65c1
+  tag: 0.1.45@sha256:2de0ecb56283cb20f015be7aa62d99d17e16cfe93ee99c4a02a8b2b2cf8a81c0
 
 host: planner-sit.home.dafydd-winfield.uk
 
